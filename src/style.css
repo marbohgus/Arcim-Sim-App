@@ -104,3 +104,70 @@ body {
   border-color: #4da3ff;
   color: #4da3ff;
 }
+
+#cad-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+#cad-toolbar button {
+  flex: 1 1 45%;
+  padding: 7px 4px;
+  border: 1px solid #2a3138;
+  border-radius: 6px;
+  background: #1f2a36;
+  color: #d7dde4;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+#cad-toolbar button.active {
+  border-color: #4da3ff;
+  color: #4da3ff;
+}
+
+.section-label {
+  font-size: 11px;
+  color: #8a939e;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+#sketch-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  cursor: crosshair;
+  background: rgba(16, 20, 24, 0.25);
+}
+
+#sketch-bar {
+  display: none;
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  gap: 8px;
+  z-index: 11;
+}
+
+#sketch-bar button {
+  padding: 8px 16px;
+  border: 1px solid #2a3138;
+  border-radius: 6px;
+  background: #1f2a36;
+  color: #d7dde4;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+#depth-label {
+  color: #d7dde4;
+  font-size: 12px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
