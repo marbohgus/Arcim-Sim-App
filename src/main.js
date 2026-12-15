@@ -18,6 +18,7 @@ import { createPeaucellier } from './mechanisms/peaucellier.js';
 import { createGeneva } from './mechanisms/geneva.js';
 import { createFlywheel } from './mechanisms/flywheel.js';
 import { createPlanetary } from './mechanisms/planetary.js';
+import { createDifferential } from './mechanisms/differential.js';
 import './style.css';
 
 const app = document.getElementById('app');
@@ -146,6 +147,13 @@ const scenarioDefs = [
     params: { speed: 1.2 },
     sliders: [{ key: 'speed', label: 'Sun speed', min: 0.5, max: 2.5, step: 0.1 }],
     create: (p) => createPlanetary(world, scene, syncPairs, { z: 54, speed: p.speed }),
+  },
+  {
+    id: 'differential',
+    label: 'Differential',
+    params: { speed: 1.0 },
+    sliders: [{ key: 'speed', label: 'Cage speed', min: 0.5, max: 2, step: 0.1 }],
+    create: (p) => createDifferential(world, scene, syncPairs, { z: -36, speed: p.speed }),
   },
 ];
 
