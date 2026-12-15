@@ -3,6 +3,7 @@ import * as CANNON from 'cannon-es';
 import { createScene } from './sim/scene.js';
 import { createWorld, addGround } from './sim/world.js';
 import { createDrag } from './sim/drag.js';
+import { createCAD } from './sim/cad.js';
 import { createLever } from './mechanisms/lever.js';
 import { createFourBar } from './mechanisms/fourBar.js';
 import { createCrankSlider } from './mechanisms/crankSlider.js';
@@ -364,6 +365,9 @@ createDrag({
   controls,
   getTargets: () => syncPairs.filter((p) => inEnabledGroup(p.mesh) || p.mesh.parent === scene),
 });
+
+const cadHost = document.getElementById('cad-host');
+createCAD({ camera, world, scene, syncPairs, controls, host: cadHost });
 
 let lastTime = performance.now();
 
