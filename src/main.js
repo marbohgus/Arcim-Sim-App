@@ -13,6 +13,7 @@ import { createPendulum } from './mechanisms/pendulum.js';
 import { createSpringMass } from './mechanisms/springMass.js';
 import { createRatchet } from './mechanisms/ratchet.js';
 import { createBeltDrive } from './mechanisms/beltDrive.js';
+import { createScotchYoke } from './mechanisms/scotchYoke.js';
 import './style.css';
 
 const app = document.getElementById('app');
@@ -103,6 +104,16 @@ const scenarioDefs = [
       { key: 'radiusB', label: 'Pulley B radius', min: 0.4, max: 1.4, step: 0.1 },
     ],
     create: (p) => createBeltDrive(world, scene, syncPairs, { z: -24, speed: p.speed, radiusA: p.radiusA, radiusB: p.radiusB }),
+  },
+  {
+    id: 'scotchYoke',
+    label: 'Scotch yoke',
+    params: { speed: 1.5, crank: 1.0 },
+    sliders: [
+      { key: 'speed', label: 'Speed', min: 0.5, max: 3, step: 0.1 },
+      { key: 'crank', label: 'Crank radius', min: 0.5, max: 1.5, step: 0.1 },
+    ],
+    create: (p) => createScotchYoke(world, scene, syncPairs, { z: 36, speed: p.speed, crank: p.crank }),
   },
 ];
 
