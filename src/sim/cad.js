@@ -91,11 +91,11 @@ export function createCAD({ camera, world, scene, syncPairs, controls, host }) {
   document.body.appendChild(overlay);
   document.body.appendChild(bar);
 
-  const modes = ['box', 'cylinder', 'sphere', 'extrude', 'cut', 'revolve', 'delete'];
+  const modes = ['box', 'cylinder', 'sphere', 'extrude', 'cut', 'revolve', 'pattern', 'delete'];
   let mode = null;
   for (const m of modes) {
     const btn = document.createElement('button');
-    btn.textContent = { box: 'Box', cylinder: 'Cylinder', sphere: 'Sphere', extrude: 'Sketch: extrude', cut: 'Sketch: cut (hole)', revolve: 'Sketch: revolve', delete: 'Delete body' }[m];
+    btn.textContent = { box: 'Box', cylinder: 'Cylinder', sphere: 'Sphere', extrude: 'Sketch: extrude', cut: 'Sketch: cut (hole)', revolve: 'Sketch: revolve', pattern: 'Circular pattern', delete: 'Delete body' }[m];
     btn.addEventListener('click', () => setMode(mode === m ? null : m));
     btn.dataset.mode = m;
     toolbar.appendChild(btn);
@@ -129,6 +129,7 @@ export function createCAD({ camera, world, scene, syncPairs, controls, host }) {
     const isSketch = m === 'extrude' || m === 'revolve' || m === 'cut';
     overlay.style.display = isSketch ? 'block' : 'none';
     bar.style.display = isSketch ? 'flex' : 'none';
+    patternBar.style.display = m === 'pattern' ? 'flex' : 'none';
     holeBtn.style.display = m === 'cut' ? 'inline-block' : 'none';
     controls.enabled = !isSketch;
     if (isSketch) {
@@ -296,6 +297,61 @@ export function createCAD({ camera, world, scene, syncPairs, controls, host }) {
     setMode(null);
   }
 
+  const patternBar = document.createElement('div');
+  patternBar.id = 'sketch-bar';
+  const countLabel = document.createElement('label');
+  countLabel.id = 'depth-label';
+  const countInput = document.createElement('input');
+  countInput.type = 'number';
+  countInput.min = 2;
+  countInput.max = 24;
+  countInput.value = 6;
+  countLabel.appendChild(document.createTextNode('Count'));
+  countLabel.appendChild(countInput);
+  const radiusLabel = document.createElement('label');
+  radiusLabel.id = 'depth-label';
+  const radiusInput = document.createElement('input');
+  radiusInput.type = 'number';
+  radiusInput.min = 0.5;
+  radiusInput.max = 10;
+  radiusInput.step = 0.5;
+  radiusInput.value = 2.5;
+  radiusLabel.appendChild(document.createTextNode('Radius'));
+  radiusLabel.appendChild(radiusInput);
+  patternBar.appendChild(countLabel);
+  patternBar.appendChild(radiusLabel);
+  document.body.appendChild(patternBar);
+
+  function patternAt(e) {
+    setPointer(e);
+    raycaster.setFromCamera(pointer, camera);
+    const hits = raycaster.intersectObjects(cadBodies.map((c) => c.mesh), false);
+    if (!hits.length) return;
+    const src = cadBodies.find((c) => c.mesh === hits[0].object);
+    if (!src) return;
+    const count = Math.max(2, Number(countInput.value) || 2);
+    const radius = Number(radiusInput.value) || 2;
+    const center = controls.target.clone();
+    center.y = src.body.position.y;
+    const srcGeo = src.mesh.geometry;
+    const srcColor = src.mesh.material.color.getHex();
+    for (let i = 1; i < count; i++) {
+      const a = (i / count) * Math.PI * 2;
+      const body = new CANNON.Body({ mass: 2, shape: src.body.shapes[0].clone() });
+      body.position.set(
+        center.x + Math.cos(a) * radius,
+        src.body.position.y,
+        center.z + Math.sin(a) * radius
+      );
+      body.quaternion.copy(src.body.quaternion);
+      world.addBody(body);
+      const mesh = new THREE.Mesh(srcGeo, new THREE.MeshStandardMaterial({ color: srcColor }));
+      scene.add(mesh);
+      syncPairs.push({ mesh, body });
+      cadBodies.push({ mesh, body });
+    }
+  }
+
   function deleteAt(e) {
     setPointer(e);
     raycaster.setFromCamera(pointer, camera);
@@ -333,6 +389,9 @@ export function createCAD({ camera, world, scene, syncPairs, controls, host }) {
     } else if (mode === 'delete') {
       e.stopPropagation();
       deleteAt(e);
+    } else if (mode === 'pattern') {
+      e.stopPropagation();
+      patternAt(e);
     } else {
       spawnPrimitive(mode);
     }
