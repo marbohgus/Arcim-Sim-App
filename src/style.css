@@ -16,12 +16,13 @@ body {
   position: fixed;
   top: 0;
   left: 0;
-  width: 200px;
+  width: 230px;
   height: 100%;
   padding: 16px;
   box-sizing: border-box;
   background: rgba(16, 20, 24, 0.85);
   border-right: 1px solid #2a3138;
+  overflow-y: auto;
 }
 
 #sidebar h1 {
