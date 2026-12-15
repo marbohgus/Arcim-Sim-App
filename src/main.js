@@ -10,6 +10,7 @@ import { createGears } from './mechanisms/gears.js';
 import { createCamFollower } from './mechanisms/camFollower.js';
 import { createPulley } from './mechanisms/pulley.js';
 import { createPendulum } from './mechanisms/pendulum.js';
+import { createSpringMass } from './mechanisms/springMass.js';
 import './style.css';
 
 const app = document.getElementById('app');
@@ -72,6 +73,16 @@ const scenarioDefs = [
     params: { length: 2.5 },
     sliders: [{ key: 'length', label: 'Length', min: 1, max: 3.5, step: 0.1 }],
     create: (p) => createPendulum(world, scene, syncPairs, { z: 24, length: p.length }),
+  },
+  {
+    id: 'springMass',
+    label: 'Spring-mass',
+    params: { stiffness: 40, mass: 1 },
+    sliders: [
+      { key: 'stiffness', label: 'Stiffness', min: 10, max: 100, step: 5 },
+      { key: 'mass', label: 'Mass', min: 0.5, max: 3, step: 0.5 },
+    ],
+    create: (p) => createSpringMass(world, scene, syncPairs, { z: 30, stiffness: p.stiffness, mass: p.mass }),
   },
 ];
 
