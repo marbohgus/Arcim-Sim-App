@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
 import { createScene } from './sim/scene.js';
 import { createWorld, addGround } from './sim/world.js';
+import { createDrag } from './sim/drag.js';
 import { createLever } from './mechanisms/lever.js';
 import { createFourBar } from './mechanisms/fourBar.js';
 import { createCrankSlider } from './mechanisms/crankSlider.js';
@@ -56,14 +57,34 @@ const instances = scenarios.map((s) => {
   return { ...s, instance, li };
 });
 
+let activeInstance = null;
+
 function activate(id) {
   for (const s of instances) {
     const active = s.id === id;
     s.instance.group.visible = active;
     s.li.classList.toggle('active', active);
+    if (active) activeInstance = s.instance;
   }
 }
 activate('lever');
+
+function inActiveGroup(mesh) {
+  let obj = mesh;
+  while (obj) {
+    if (activeInstance && obj === activeInstance.group) return true;
+    obj = obj.parent;
+  }
+  return false;
+}
+
+createDrag({
+  camera,
+  domElement: renderer.domElement,
+  world,
+  controls,
+  getTargets: () => syncPairs.filter((p) => inActiveGroup(p.mesh) || p.mesh.parent === scene),
+});
 
 let lastTime = performance.now();
 
