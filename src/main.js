@@ -19,6 +19,7 @@ import { createGeneva } from './mechanisms/geneva.js';
 import { createFlywheel } from './mechanisms/flywheel.js';
 import { createPlanetary } from './mechanisms/planetary.js';
 import { createDifferential } from './mechanisms/differential.js';
+import { createChain } from './mechanisms/chain.js';
 import './style.css';
 
 const app = document.getElementById('app');
@@ -154,6 +155,17 @@ const scenarioDefs = [
     params: { speed: 1.0 },
     sliders: [{ key: 'speed', label: 'Cage speed', min: 0.5, max: 2, step: 0.1 }],
     create: (p) => createDifferential(world, scene, syncPairs, { z: -36, speed: p.speed }),
+  },
+  {
+    id: 'chain',
+    label: 'Chain & sprocket',
+    params: { speed: 1.5, radiusA: 0.5, radiusB: 0.9 },
+    sliders: [
+      { key: 'speed', label: 'Speed', min: 0.5, max: 3, step: 0.1 },
+      { key: 'radiusA', label: 'Sprocket A radius', min: 0.4, max: 0.8, step: 0.1 },
+      { key: 'radiusB', label: 'Sprocket B radius', min: 0.6, max: 1.2, step: 0.1 },
+    ],
+    create: (p) => createChain(world, scene, syncPairs, { z: 60, speed: p.speed, radiusA: p.radiusA, radiusB: p.radiusB }),
   },
 ];
 
