@@ -4,6 +4,7 @@ import { createScene } from './sim/scene.js';
 import { createWorld, addGround } from './sim/world.js';
 import { createLever } from './mechanisms/lever.js';
 import { createFourBar } from './mechanisms/fourBar.js';
+import { createCrankSlider } from './mechanisms/crankSlider.js';
 import './style.css';
 
 const app = document.getElementById('app');
@@ -36,6 +37,7 @@ spawnFallingBox(3, 10, -3, 0xcc88ff);
 const scenarios = [
   { id: 'lever', label: 'Lever', create: () => createLever(world, scene, syncPairs) },
   { id: 'fourBar', label: 'Four-bar linkage', create: () => createFourBar(world, scene, syncPairs, { z: 6 }) },
+  { id: 'crankSlider', label: 'Crank-slider', create: () => createCrankSlider(world, scene, syncPairs, { z: -6 }) },
 ];
 
 const list = document.getElementById('scenarios');
