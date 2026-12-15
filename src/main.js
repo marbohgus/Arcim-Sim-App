@@ -15,6 +15,7 @@ import { createRatchet } from './mechanisms/ratchet.js';
 import { createBeltDrive } from './mechanisms/beltDrive.js';
 import { createScotchYoke } from './mechanisms/scotchYoke.js';
 import { createPeaucellier } from './mechanisms/peaucellier.js';
+import { createGeneva } from './mechanisms/geneva.js';
 import './style.css';
 
 const app = document.getElementById('app');
@@ -122,6 +123,13 @@ const scenarioDefs = [
     params: { speed: 1.0 },
     sliders: [{ key: 'speed', label: 'Speed', min: 0.5, max: 2, step: 0.1 }],
     create: (p) => createPeaucellier(world, scene, syncPairs, { z: 42, speed: p.speed }),
+  },
+  {
+    id: 'geneva',
+    label: 'Geneva drive',
+    params: { speed: 1.2 },
+    sliders: [{ key: 'speed', label: 'Speed', min: 0.5, max: 2.5, step: 0.1 }],
+    create: (p) => createGeneva(world, scene, syncPairs, { z: 48, speed: p.speed }),
   },
 ];
 
