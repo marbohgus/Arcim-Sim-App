@@ -38,7 +38,7 @@ spawnFallingBox(4, 6, -2);
 spawnFallingBox(5.5, 8, -1);
 spawnFallingBox(3, 10, -3, 0xcc88ff);
 
-const scenarios = [
+const scenarioDefs = [
   { id: 'lever', label: 'Lever', create: () => createLever(world, scene, syncPairs) },
   { id: 'fourBar', label: 'Four-bar linkage', create: () => createFourBar(world, scene, syncPairs, { z: 6 }) },
   { id: 'crankSlider', label: 'Crank-slider', create: () => createCrankSlider(world, scene, syncPairs, { z: -6 }) },
@@ -48,31 +48,78 @@ const scenarios = [
 ];
 
 const list = document.getElementById('scenarios');
-const instances = scenarios.map((s) => {
-  const instance = s.create();
+
+function buildScenario(def) {
+  const bodiesBefore = world.bodies.length;
+  const constraintsBefore = world.constraints.length;
+  const pairsBefore = syncPairs.length;
+  const instance = def.create();
+  return {
+    def,
+    instance,
+    bodies: world.bodies.slice(bodiesBefore),
+    constraints: world.constraints.slice(constraintsBefore),
+    pairs: syncPairs.slice(pairsBefore),
+  };
+}
+
+function teardownScenario(entry) {
+  for (const c of entry.constraints) world.removeConstraint(c);
+  for (const b of entry.bodies) world.removeBody(b);
+  for (const p of entry.pairs) {
+    scene.remove(p.mesh);
+    syncPairs.splice(syncPairs.indexOf(p), 1);
+  }
+  scene.remove(entry.instance.group);
+}
+
+const entries = scenarioDefs.map((def) => {
+  const entry = buildScenario(def);
   const li = document.createElement('li');
-  li.textContent = s.label;
-  li.addEventListener('click', () => activate(s.id));
+  li.textContent = def.label;
+  li.addEventListener('click', () => activate(def.id));
   list.appendChild(li);
-  return { ...s, instance, li };
+  entry.li = li;
+  return entry;
 });
 
-let activeInstance = null;
+let activeEntry = null;
+let paused = false;
 
 function activate(id) {
-  for (const s of instances) {
-    const active = s.id === id;
-    s.instance.group.visible = active;
-    s.li.classList.toggle('active', active);
-    if (active) activeInstance = s.instance;
+  for (const entry of entries) {
+    const active = entry.def.id === id;
+    entry.instance.group.visible = active;
+    entry.li.classList.toggle('active', active);
+    if (active) activeEntry = entry;
   }
 }
 activate('lever');
 
+const pauseBtn = document.getElementById('pause-btn');
+const resetBtn = document.getElementById('reset-btn');
+
+pauseBtn.addEventListener('click', () => {
+  paused = !paused;
+  pauseBtn.textContent = paused ? 'Resume' : 'Pause';
+});
+
+resetBtn.addEventListener('click', () => {
+  const entry = activeEntry;
+  const def = entry.def;
+  teardownScenario(entry);
+  const fresh = buildScenario(def);
+  entry.instance = fresh.instance;
+  entry.bodies = fresh.bodies;
+  entry.constraints = fresh.constraints;
+  entry.pairs = fresh.pairs;
+  entry.instance.group.visible = true;
+});
+
 function inActiveGroup(mesh) {
   let obj = mesh;
   while (obj) {
-    if (activeInstance && obj === activeInstance.group) return true;
+    if (activeEntry && obj === activeEntry.instance.group) return true;
     obj = obj.parent;
   }
   return false;
@@ -93,10 +140,11 @@ function animate(now) {
   const dt = Math.min((now - lastTime) / 1000, 1 / 30);
   lastTime = now;
 
-  world.step(1 / 60, dt, 3);
-
-  for (const s of instances) {
-    if (s.instance.group.visible) s.instance.update(dt);
+  if (!paused) {
+    world.step(1 / 60, dt, 3);
+    for (const entry of entries) {
+      if (entry.instance.group.visible) entry.instance.update(dt);
+    }
   }
 
   for (const { mesh, body } of syncPairs) {
