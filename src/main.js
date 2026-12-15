@@ -1,57 +1,205 @@
 import * as THREE from 'three';
-import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import * as CANNON from 'cannon-es';
+import { createScene } from './sim/scene.js';
+import { createWorld, addGround } from './sim/world.js';
+import { createDrag } from './sim/drag.js';
+import { createLever } from './mechanisms/lever.js';
+import { createFourBar } from './mechanisms/fourBar.js';
+import { createCrankSlider } from './mechanisms/crankSlider.js';
+import { createGears } from './mechanisms/gears.js';
+import { createCamFollower } from './mechanisms/camFollower.js';
+import { createPulley } from './mechanisms/pulley.js';
 import './style.css';
 
 const app = document.getElementById('app');
 
-const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.setPixelRatio(window.devicePixelRatio);
-app.appendChild(renderer.domElement);
+const { renderer, scene, camera, controls } = createScene(app);
+const world = createWorld();
+addGround(world);
 
-const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x101418);
+const syncPairs = [];
 
-const camera = new THREE.PerspectiveCamera(
-  50,
-  window.innerWidth / window.innerHeight,
-  0.1,
-  100
-);
-camera.position.set(8, 6, 10);
+function spawnFallingBox(x, y, z, color = 0x66cc88) {
+  const body = new CANNON.Body({
+    mass: 1,
+    shape: new CANNON.Box(new CANNON.Vec3(0.5, 0.5, 0.5)),
+    position: new CANNON.Vec3(x, y, z),
+  });
+  world.addBody(body);
+  const mesh = new THREE.Mesh(
+    new THREE.BoxGeometry(1, 1, 1),
+    new THREE.MeshStandardMaterial({ color })
+  );
+  scene.add(mesh);
+  syncPairs.push({ mesh, body });
+}
 
-const controls = new OrbitControls(camera, renderer.domElement);
-controls.target.set(0, 1, 0);
-controls.update();
+spawnFallingBox(4, 6, -2);
+spawnFallingBox(5.5, 8, -1);
+spawnFallingBox(3, 10, -3, 0xcc88ff);
 
-scene.add(new THREE.AmbientLight(0xffffff, 0.5));
-const sun = new THREE.DirectionalLight(0xffffff, 1.2);
-sun.position.set(5, 10, 7);
-scene.add(sun);
+const scenarioDefs = [
+  { id: 'lever', label: 'Lever', params: {}, sliders: [], create: (p) => createLever(world, scene, syncPairs) },
+  { id: 'fourBar', label: 'Four-bar linkage', params: {}, sliders: [], create: (p) => createFourBar(world, scene, syncPairs, { z: 6 }) },
+  {
+    id: 'crankSlider',
+    label: 'Crank-slider',
+    params: { speed: 1.5, crank: 1.0, rod: 3.0 },
+    sliders: [
+      { key: 'speed', label: 'Crank speed', min: 0.5, max: 3, step: 0.1 },
+      { key: 'crank', label: 'Crank length', min: 0.5, max: 1.5, step: 0.1 },
+      { key: 'rod', label: 'Rod length', min: 2, max: 4, step: 0.1 },
+    ],
+    create: (p) => createCrankSlider(world, scene, syncPairs, { z: -6, speed: p.speed, crank: p.crank, rod: p.rod }),
+  },
+  {
+    id: 'gears',
+    label: 'Gears',
+    params: { speed: 1.5, radiusA: 1.0, radiusB: 1.5 },
+    sliders: [
+      { key: 'speed', label: 'Speed', min: 0.5, max: 3, step: 0.1 },
+      { key: 'radiusA', label: 'Gear A radius', min: 0.6, max: 1.5, step: 0.1 },
+      { key: 'radiusB', label: 'Gear B radius', min: 0.6, max: 2.0, step: 0.1 },
+    ],
+    create: (p) => createGears(world, scene, syncPairs, { z: 12, speed: p.speed, radiusA: p.radiusA, radiusB: p.radiusB }),
+  },
+  { id: 'camFollower', label: 'Cam & follower', params: {}, sliders: [], create: (p) => createCamFollower(world, scene, syncPairs, { z: -12 }) },
+  { id: 'pulley', label: 'Pulley (Atwood)', params: {}, sliders: [], create: (p) => createPulley(world, scene, syncPairs, { z: 18 }) },
+];
 
-const ground = new THREE.Mesh(
-  new THREE.PlaneGeometry(30, 30),
-  new THREE.MeshStandardMaterial({ color: 0x2a3138 })
-);
-ground.rotation.x = -Math.PI / 2;
-scene.add(ground);
+const list = document.getElementById('scenarios');
+const paramsPanel = document.getElementById('params');
 
-const box = new THREE.Mesh(
-  new THREE.BoxGeometry(1, 1, 1),
-  new THREE.MeshStandardMaterial({ color: 0x4da3ff })
-);
-box.position.y = 3;
-scene.add(box);
+function buildScenario(def, params) {
+  const bodiesBefore = world.bodies.length;
+  const constraintsBefore = world.constraints.length;
+  const pairsBefore = syncPairs.length;
+  const instance = def.create(params);
+  return {
+    def,
+    instance,
+    bodies: world.bodies.slice(bodiesBefore),
+    constraints: world.constraints.slice(constraintsBefore),
+    pairs: syncPairs.slice(pairsBefore),
+  };
+}
 
-window.addEventListener('resize', () => {
-  camera.aspect = window.innerWidth / window.innerHeight;
-  camera.updateProjectionMatrix();
-  renderer.setSize(window.innerWidth, window.innerHeight);
+function teardownScenario(entry) {
+  for (const c of entry.constraints) world.removeConstraint(c);
+  for (const b of entry.bodies) world.removeBody(b);
+  for (const p of entry.pairs) {
+    scene.remove(p.mesh);
+    syncPairs.splice(syncPairs.indexOf(p), 1);
+  }
+  scene.remove(entry.instance.group);
+}
+
+const entries = scenarioDefs.map((def) => {
+  const entry = buildScenario(def, def.params);
+  const li = document.createElement('li');
+  li.textContent = def.label;
+  li.addEventListener('click', () => activate(def.id));
+  list.appendChild(li);
+  entry.li = li;
+  return entry;
 });
 
-function animate() {
+let activeEntry = null;
+let paused = false;
+
+function renderParams(entry) {
+  paramsPanel.innerHTML = '';
+  for (const s of entry.def.sliders) {
+    const label = document.createElement('label');
+    label.className = 'param';
+    const name = document.createElement('span');
+    const value = entry.def.params[s.key];
+    name.textContent = `${s.label}: ${value}`;
+    const input = document.createElement('input');
+    input.type = 'range';
+    input.min = s.min;
+    input.max = s.max;
+    input.step = s.step;
+    input.value = value;
+    input.addEventListener('input', () => {
+      entry.def.params[s.key] = Number(input.value);
+      name.textContent = `${s.label}: ${input.value}`;
+      rebuildActive();
+    });
+    label.appendChild(name);
+    label.appendChild(input);
+    paramsPanel.appendChild(label);
+  }
+}
+
+function rebuildActive() {
+  const entry = activeEntry;
+  teardownScenario(entry);
+  const fresh = buildScenario(entry.def, entry.def.params);
+  entry.instance = fresh.instance;
+  entry.bodies = fresh.bodies;
+  entry.constraints = fresh.constraints;
+  entry.pairs = fresh.pairs;
+  entry.instance.group.visible = true;
+}
+
+function activate(id) {
+  for (const entry of entries) {
+    const active = entry.def.id === id;
+    entry.instance.group.visible = active;
+    entry.li.classList.toggle('active', active);
+    if (active) activeEntry = entry;
+  }
+  renderParams(activeEntry);
+}
+activate('lever');
+
+const pauseBtn = document.getElementById('pause-btn');
+const resetBtn = document.getElementById('reset-btn');
+
+pauseBtn.addEventListener('click', () => {
+  paused = !paused;
+  pauseBtn.textContent = paused ? 'Resume' : 'Pause';
+});
+
+resetBtn.addEventListener('click', () => rebuildActive());
+
+function inActiveGroup(mesh) {
+  let obj = mesh;
+  while (obj) {
+    if (activeEntry && obj === activeEntry.instance.group) return true;
+    obj = obj.parent;
+  }
+  return false;
+}
+
+createDrag({
+  camera,
+  domElement: renderer.domElement,
+  world,
+  controls,
+  getTargets: () => syncPairs.filter((p) => inActiveGroup(p.mesh) || p.mesh.parent === scene),
+});
+
+let lastTime = performance.now();
+
+function animate(now) {
   requestAnimationFrame(animate);
-  box.rotation.y += 0.01;
+  const dt = Math.min((now - lastTime) / 1000, 1 / 30);
+  lastTime = now;
+
+  if (!paused) {
+    world.step(1 / 60, dt, 3);
+    for (const entry of entries) {
+      if (entry.instance.group.visible) entry.instance.update(dt);
+    }
+  }
+
+  for (const { mesh, body } of syncPairs) {
+    mesh.position.copy(body.position);
+    mesh.quaternion.copy(body.quaternion);
+  }
+
   controls.update();
   renderer.render(scene, camera);
 }
