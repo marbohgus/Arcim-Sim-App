@@ -3,6 +3,7 @@ import * as CANNON from 'cannon-es';
 import { createScene } from './sim/scene.js';
 import { createWorld, addGround } from './sim/world.js';
 import { createLever } from './mechanisms/lever.js';
+import { createFourBar } from './mechanisms/fourBar.js';
 import './style.css';
 
 const app = document.getElementById('app');
@@ -32,7 +33,29 @@ spawnFallingBox(4, 6, -2);
 spawnFallingBox(5.5, 8, -1);
 spawnFallingBox(3, 10, -3, 0xcc88ff);
 
-createLever(world, scene, syncPairs);
+const scenarios = [
+  { id: 'lever', label: 'Lever', create: () => createLever(world, scene, syncPairs) },
+  { id: 'fourBar', label: 'Four-bar linkage', create: () => createFourBar(world, scene, syncPairs, { z: 6 }) },
+];
+
+const list = document.getElementById('scenarios');
+const instances = scenarios.map((s) => {
+  const instance = s.create();
+  const li = document.createElement('li');
+  li.textContent = s.label;
+  li.addEventListener('click', () => activate(s.id));
+  list.appendChild(li);
+  return { ...s, instance, li };
+});
+
+function activate(id) {
+  for (const s of instances) {
+    const active = s.id === id;
+    s.instance.group.visible = active;
+    s.li.classList.toggle('active', active);
+  }
+}
+activate('lever');
 
 let lastTime = performance.now();
 
@@ -42,6 +65,10 @@ function animate(now) {
   lastTime = now;
 
   world.step(1 / 60, dt, 3);
+
+  for (const s of instances) {
+    if (s.instance.group.visible) s.instance.update(dt);
+  }
 
   for (const { mesh, body } of syncPairs) {
     mesh.position.copy(body.position);
