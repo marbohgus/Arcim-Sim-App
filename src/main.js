@@ -207,26 +207,29 @@ function rebuildEntry(entry) {
   entry.instance.group.visible = true;
 }
 
+function setEnabled(entry, want) {
+  entry.enabled = want;
+  entry.li.querySelector('input').checked = want;
+  entry.li.classList.toggle('active', want);
+  if (want && !entry.instance) {
+    const fresh = buildScenario(entry.def, entry.def.params);
+    entry.instance = fresh.instance;
+    entry.bodies = fresh.bodies;
+    entry.constraints = fresh.constraints;
+    entry.pairs = fresh.pairs;
+  } else if (!want && entry.instance) {
+    teardownScenario(entry);
+    entry.instance = null;
+  }
+  renderParams();
+}
+
 const entries = scenarioDefs.map((def) => {
   const entry = { def, enabled: false, instance: null, bodies: [], constraints: [], pairs: [] };
   const li = document.createElement('li');
   const checkbox = document.createElement('input');
   checkbox.type = 'checkbox';
-  checkbox.addEventListener('change', () => {
-    entry.enabled = checkbox.checked;
-    li.classList.toggle('active', entry.enabled);
-    if (entry.enabled) {
-      const fresh = buildScenario(def, def.params);
-      entry.instance = fresh.instance;
-      entry.bodies = fresh.bodies;
-      entry.constraints = fresh.constraints;
-      entry.pairs = fresh.pairs;
-    } else if (entry.instance) {
-      teardownScenario(entry);
-      entry.instance = null;
-    }
-    renderParams();
-  });
+  checkbox.addEventListener('change', () => setEnabled(entry, checkbox.checked));
   const name = document.createElement('span');
   name.textContent = def.label;
   li.appendChild(checkbox);
@@ -264,6 +267,8 @@ function renderParams() {
       input.addEventListener('input', () => {
         entry.def.params[s.key] = Number(input.value);
         name.textContent = `${s.label}: ${input.value}`;
+      });
+      input.addEventListener('change', () => {
         rebuildEntry(entry);
       });
       label.appendChild(name);
@@ -273,8 +278,18 @@ function renderParams() {
   }
 }
 
+const cadHost = document.getElementById('cad-host');
+const cad = createCAD({ camera, world, scene, syncPairs, controls, host: cadHost });
+
 const pauseBtn = document.getElementById('pause-btn');
 const resetBtn = document.getElementById('reset-btn');
+const viewBtn = document.getElementById('view-btn');
+
+viewBtn.addEventListener('click', () => {
+  camera.position.set(9, 6, 11);
+  controls.target.set(0, 1.5, 0);
+  controls.update();
+});
 
 pauseBtn.addEventListener('click', () => {
   paused = !paused;
@@ -283,6 +298,7 @@ pauseBtn.addEventListener('click', () => {
 
 resetBtn.addEventListener('click', () => {
   for (const entry of enabledEntries()) rebuildEntry(entry);
+  cad.clearAll();
 });
 
 const saveBtn = document.getElementById('save-btn');
@@ -366,8 +382,9 @@ createDrag({
   getTargets: () => syncPairs.filter((p) => inEnabledGroup(p.mesh) || p.mesh.parent === scene),
 });
 
-const cadHost = document.getElementById('cad-host');
-createCAD({ camera, world, scene, syncPairs, controls, host: cadHost });
+
+
+setEnabled(entries.find((e) => e.def.id === 'lever'), true);
 
 let lastTime = performance.now();
 

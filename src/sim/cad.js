@@ -467,4 +467,6 @@ export function createCAD({ camera, world, scene, syncPairs, controls, host }) {
   window.addEventListener('pointerdown', onDown, true);
   window.addEventListener('pointermove', onMove);
   window.addEventListener('pointerup', onUp);
+
+  return { clearAll };
 }
