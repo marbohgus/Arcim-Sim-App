@@ -66,6 +66,16 @@ export function createCAD({ camera, world, scene, syncPairs, controls, host }) {
   depthInput.value = 0.6;
   depthLabel.appendChild(document.createTextNode(`Depth: ${depthInput.value}`));
   depthLabel.appendChild(depthInput);
+  const bevelLabel = document.createElement('label');
+  bevelLabel.id = 'depth-label';
+  const bevelInput = document.createElement('input');
+  bevelInput.type = 'range';
+  bevelInput.min = 0;
+  bevelInput.max = 0.3;
+  bevelInput.step = 0.05;
+  bevelInput.value = 0;
+  bevelLabel.appendChild(document.createTextNode(`Fillet/chamfer: ${bevelInput.value}`));
+  bevelLabel.appendChild(bevelInput);
   const confirmBtn = document.createElement('button');
   confirmBtn.textContent = 'Create';
   const holeBtn = document.createElement('button');
@@ -73,6 +83,7 @@ export function createCAD({ camera, world, scene, syncPairs, controls, host }) {
   const cancelBtn = document.createElement('button');
   cancelBtn.textContent = 'Cancel';
   bar.appendChild(depthLabel);
+  bar.appendChild(bevelLabel);
   bar.appendChild(confirmBtn);
   bar.appendChild(holeBtn);
   bar.appendChild(cancelBtn);
@@ -227,6 +238,11 @@ export function createCAD({ camera, world, scene, syncPairs, controls, host }) {
     const pts2D = to2D(firstPts);
     const depth = Number(depthInput.value);
 
+    const bevel = Number(bevelInput.value);
+    const bevelOpts = bevel > 0
+      ? { depth, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 3, curveSegments: 8 }
+      : { depth, bevelEnabled: false };
+
     if (mode === 'cut') {
       const outer = convexHull2D(pts2D);
       const shape = new THREE.Shape(outer.map((p) => new THREE.Vector2(p.x, p.y)));
@@ -236,7 +252,7 @@ export function createCAD({ camera, world, scene, syncPairs, controls, host }) {
           shape.holes.push(new THREE.Path(holeHull.map((p) => new THREE.Vector2(p.x, p.y))));
         }
       }
-      const geometry = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false });
+      const geometry = new THREE.ExtrudeGeometry(shape, bevelOpts);
       geometry.translate(0, 0, -depth / 2);
       const { mesh, body } = spawnBody(geometry, 0xcc88ff);
       const m = new THREE.Matrix4().makeBasis(basisX, basisY, normal);
@@ -253,11 +269,9 @@ export function createCAD({ camera, world, scene, syncPairs, controls, host }) {
     if (mode === 'extrude') {
       const hull = convexHull2D(pts2D);
       if (hull.length < 3) return;
-      const pts3 = hull.flatMap((p) => [
-        new THREE.Vector3(p.x, p.y, -depth / 2),
-        new THREE.Vector3(p.x, p.y, depth / 2),
-      ]);
-      const { geometry } = shapeFromPointCloud(pts3);
+      const shape = new THREE.Shape(hull.map((p) => new THREE.Vector2(p.x, p.y)));
+      const geometry = new THREE.ExtrudeGeometry(shape, bevelOpts);
+      geometry.translate(0, 0, -depth / 2);
       const { mesh, body } = spawnBody(geometry, 0xcc88ff);
       const m = new THREE.Matrix4().makeBasis(basisX, basisY, normal);
       body.position.set(origin.x, origin.y, origin.z);
@@ -346,6 +360,9 @@ export function createCAD({ camera, world, scene, syncPairs, controls, host }) {
   cancelBtn.addEventListener('click', () => setMode(null));
   depthInput.addEventListener('input', () => {
     depthLabel.firstChild.textContent = `Depth: ${depthInput.value}`;
+  });
+  bevelInput.addEventListener('input', () => {
+    bevelLabel.firstChild.textContent = `Fillet/chamfer: ${bevelInput.value}`;
   });
   window.addEventListener('pointerdown', onDown, true);
   window.addEventListener('pointermove', onMove);
