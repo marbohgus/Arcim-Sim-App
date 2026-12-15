@@ -68,20 +68,23 @@ export function createCAD({ camera, world, scene, syncPairs, controls, host }) {
   depthLabel.appendChild(depthInput);
   const confirmBtn = document.createElement('button');
   confirmBtn.textContent = 'Create';
+  const holeBtn = document.createElement('button');
+  holeBtn.textContent = 'Add hole';
   const cancelBtn = document.createElement('button');
   cancelBtn.textContent = 'Cancel';
   bar.appendChild(depthLabel);
   bar.appendChild(confirmBtn);
+  bar.appendChild(holeBtn);
   bar.appendChild(cancelBtn);
   document.body.appendChild(toolbar);
   document.body.appendChild(overlay);
   document.body.appendChild(bar);
 
-  const modes = ['box', 'cylinder', 'sphere', 'extrude', 'revolve', 'delete'];
+  const modes = ['box', 'cylinder', 'sphere', 'extrude', 'cut', 'revolve', 'delete'];
   let mode = null;
   for (const m of modes) {
     const btn = document.createElement('button');
-    btn.textContent = { box: 'Box', cylinder: 'Cylinder', sphere: 'Sphere', extrude: 'Sketch: extrude', revolve: 'Sketch: revolve', delete: 'Delete body' }[m];
+    btn.textContent = { box: 'Box', cylinder: 'Cylinder', sphere: 'Sphere', extrude: 'Sketch: extrude', cut: 'Sketch: cut (hole)', revolve: 'Sketch: revolve', delete: 'Delete body' }[m];
     btn.addEventListener('click', () => setMode(mode === m ? null : m));
     btn.dataset.mode = m;
     toolbar.appendChild(btn);
@@ -98,6 +101,7 @@ export function createCAD({ camera, world, scene, syncPairs, controls, host }) {
   let sketching = false;
   let drawing = false;
   let screenPts = [];
+  let loops = [];
 
   function resize() {
     overlay.width = window.innerWidth;
@@ -111,12 +115,14 @@ export function createCAD({ camera, world, scene, syncPairs, controls, host }) {
     for (const btn of toolbar.querySelectorAll('button')) {
       btn.classList.toggle('active', btn.dataset.mode === m);
     }
-    const isSketch = m === 'extrude' || m === 'revolve';
+    const isSketch = m === 'extrude' || m === 'revolve' || m === 'cut';
     overlay.style.display = isSketch ? 'block' : 'none';
     bar.style.display = isSketch ? 'flex' : 'none';
+    holeBtn.style.display = m === 'cut' ? 'inline-block' : 'none';
     controls.enabled = !isSketch;
     if (isSketch) {
       screenPts = [];
+      loops = [];
       drawSketch();
     }
   }
@@ -147,13 +153,17 @@ export function createCAD({ camera, world, scene, syncPairs, controls, host }) {
 
   function drawSketch() {
     ctx.clearRect(0, 0, overlay.width, overlay.height);
-    if (screenPts.length < 2) return;
-    ctx.strokeStyle = '#4da3ff';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(screenPts[0].x, screenPts[0].y);
-    for (const p of screenPts) ctx.lineTo(p.x, p.y);
-    ctx.stroke();
+    const all = [...loops, screenPts];
+    for (let li = 0; li < all.length; li++) {
+      const pts = all[li];
+      if (pts.length < 2) continue;
+      ctx.strokeStyle = li === all.length - 1 ? '#4da3ff' : '#ff8a4d';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(pts[0].x, pts[0].y);
+      for (const p of pts) ctx.lineTo(p.x, p.y);
+      ctx.stroke();
+    }
   }
 
   function spawnBody(geometry, color) {
@@ -203,12 +213,42 @@ export function createCAD({ camera, world, scene, syncPairs, controls, host }) {
   }
 
   function createFromSketch() {
-    if (screenPts.length < 3) return;
-    const locals = screenPts.map((sp) => toLocal({ clientX: sp.x, clientY: sp.y }));
+    const allLoops = [...loops, screenPts].filter((l) => l.length >= 3);
+    if (mode === 'cut' ? allLoops.length < 1 : allLoops.length < 1 || screenPts.length < 3) return;
+    const firstPts = mode === 'cut' ? allLoops[0] : screenPts;
+    const locals = firstPts.map((sp) => toLocal({ clientX: sp.x, clientY: sp.y }));
     if (locals.some((l) => !l)) return;
     const { basisX, basisY, normal, origin } = locals[0];
-    const pts2D = locals.map((l) => ({ x: l.u, y: l.v }));
+    const to2D = (pts) =>
+      pts.map((sp) => {
+        const l = toLocal({ clientX: sp.x, clientY: sp.y });
+        return { x: l.u, y: l.v };
+      });
+    const pts2D = to2D(firstPts);
     const depth = Number(depthInput.value);
+
+    if (mode === 'cut') {
+      const outer = convexHull2D(pts2D);
+      const shape = new THREE.Shape(outer.map((p) => new THREE.Vector2(p.x, p.y)));
+      for (const holeLoop of allLoops.slice(1)) {
+        const holeHull = convexHull2D(to2D(holeLoop));
+        if (holeHull.length >= 3) {
+          shape.holes.push(new THREE.Path(holeHull.map((p) => new THREE.Vector2(p.x, p.y))));
+        }
+      }
+      const geometry = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false });
+      geometry.translate(0, 0, -depth / 2);
+      const { mesh, body } = spawnBody(geometry, 0xcc88ff);
+      const m = new THREE.Matrix4().makeBasis(basisX, basisY, normal);
+      body.position.set(origin.x, origin.y, origin.z);
+      const q = new CANNON.Quaternion();
+      q.set(m.elements[0], m.elements[1], m.elements[2], m.elements[3]);
+      body.quaternion.copy(q);
+      mesh.position.copy(body.position);
+      mesh.quaternion.copy(mesh.quaternion.setFromRotationMatrix(m));
+      setMode(null);
+      return;
+    }
 
     if (mode === 'extrude') {
       const hull = convexHull2D(pts2D);
@@ -271,7 +311,7 @@ export function createCAD({ camera, world, scene, syncPairs, controls, host }) {
 
   function onDown(e) {
     if (!mode) return;
-    if (mode === 'extrude' || mode === 'revolve') {
+    if (mode === 'extrude' || mode === 'revolve' || mode === 'cut') {
       e.stopPropagation();
       drawing = true;
       screenPts = [{ x: e.clientX, y: e.clientY }];
@@ -296,6 +336,13 @@ export function createCAD({ camera, world, scene, syncPairs, controls, host }) {
   }
 
   confirmBtn.addEventListener('click', createFromSketch);
+  holeBtn.addEventListener('click', () => {
+    if (screenPts.length >= 3) {
+      loops.push(screenPts);
+      screenPts = [];
+      drawSketch();
+    }
+  });
   cancelBtn.addEventListener('click', () => setMode(null));
   depthInput.addEventListener('input', () => {
     depthLabel.firstChild.textContent = `Depth: ${depthInput.value}`;
