@@ -11,6 +11,7 @@ import { createCamFollower } from './mechanisms/camFollower.js';
 import { createPulley } from './mechanisms/pulley.js';
 import { createPendulum } from './mechanisms/pendulum.js';
 import { createSpringMass } from './mechanisms/springMass.js';
+import { createRatchet } from './mechanisms/ratchet.js';
 import './style.css';
 
 const app = document.getElementById('app');
@@ -83,6 +84,13 @@ const scenarioDefs = [
       { key: 'mass', label: 'Mass', min: 0.5, max: 3, step: 0.5 },
     ],
     create: (p) => createSpringMass(world, scene, syncPairs, { z: 30, stiffness: p.stiffness, mass: p.mass }),
+  },
+  {
+    id: 'ratchet',
+    label: 'Ratchet & pawl',
+    params: { speed: 1.0 },
+    sliders: [{ key: 'speed', label: 'Drive speed', min: 0.5, max: 2, step: 0.1 }],
+    create: (p) => createRatchet(world, scene, syncPairs, { z: -18, speed: p.speed }),
   },
 ];
 
