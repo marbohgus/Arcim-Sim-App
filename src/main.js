@@ -6,6 +6,7 @@ import { createLever } from './mechanisms/lever.js';
 import { createFourBar } from './mechanisms/fourBar.js';
 import { createCrankSlider } from './mechanisms/crankSlider.js';
 import { createGears } from './mechanisms/gears.js';
+import { createCamFollower } from './mechanisms/camFollower.js';
 import './style.css';
 
 const app = document.getElementById('app');
@@ -40,6 +41,7 @@ const scenarios = [
   { id: 'fourBar', label: 'Four-bar linkage', create: () => createFourBar(world, scene, syncPairs, { z: 6 }) },
   { id: 'crankSlider', label: 'Crank-slider', create: () => createCrankSlider(world, scene, syncPairs, { z: -6 }) },
   { id: 'gears', label: 'Gears', create: () => createGears(world, scene, syncPairs, { z: 12 }) },
+  { id: 'camFollower', label: 'Cam & follower', create: () => createCamFollower(world, scene, syncPairs, { z: -12 }) },
 ];
 
 const list = document.getElementById('scenarios');
