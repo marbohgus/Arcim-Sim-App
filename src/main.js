@@ -12,6 +12,7 @@ import { createPulley } from './mechanisms/pulley.js';
 import { createPendulum } from './mechanisms/pendulum.js';
 import { createSpringMass } from './mechanisms/springMass.js';
 import { createRatchet } from './mechanisms/ratchet.js';
+import { createBeltDrive } from './mechanisms/beltDrive.js';
 import './style.css';
 
 const app = document.getElementById('app');
@@ -91,6 +92,17 @@ const scenarioDefs = [
     params: { speed: 1.0 },
     sliders: [{ key: 'speed', label: 'Drive speed', min: 0.5, max: 2, step: 0.1 }],
     create: (p) => createRatchet(world, scene, syncPairs, { z: -18, speed: p.speed }),
+  },
+  {
+    id: 'beltDrive',
+    label: 'Belt drive',
+    params: { speed: 1.5, radiusA: 0.6, radiusB: 1.0 },
+    sliders: [
+      { key: 'speed', label: 'Speed', min: 0.5, max: 3, step: 0.1 },
+      { key: 'radiusA', label: 'Pulley A radius', min: 0.4, max: 1.0, step: 0.1 },
+      { key: 'radiusB', label: 'Pulley B radius', min: 0.4, max: 1.4, step: 0.1 },
+    ],
+    create: (p) => createBeltDrive(world, scene, syncPairs, { z: -24, speed: p.speed, radiusA: p.radiusA, radiusB: p.radiusB }),
   },
 ];
 
