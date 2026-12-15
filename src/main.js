@@ -9,6 +9,7 @@ import { createCrankSlider } from './mechanisms/crankSlider.js';
 import { createGears } from './mechanisms/gears.js';
 import { createCamFollower } from './mechanisms/camFollower.js';
 import { createPulley } from './mechanisms/pulley.js';
+import { createPendulum } from './mechanisms/pendulum.js';
 import './style.css';
 
 const app = document.getElementById('app');
@@ -65,6 +66,13 @@ const scenarioDefs = [
   },
   { id: 'camFollower', label: 'Cam & follower', params: {}, sliders: [], create: (p) => createCamFollower(world, scene, syncPairs, { z: -12 }) },
   { id: 'pulley', label: 'Pulley (Atwood)', params: {}, sliders: [], create: (p) => createPulley(world, scene, syncPairs, { z: 18 }) },
+  {
+    id: 'pendulum',
+    label: 'Pendulum',
+    params: { length: 2.5 },
+    sliders: [{ key: 'length', label: 'Length', min: 1, max: 3.5, step: 0.1 }],
+    create: (p) => createPendulum(world, scene, syncPairs, { z: 24, length: p.length }),
+  },
 ];
 
 const list = document.getElementById('scenarios');
