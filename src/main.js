@@ -7,6 +7,7 @@ import { createFourBar } from './mechanisms/fourBar.js';
 import { createCrankSlider } from './mechanisms/crankSlider.js';
 import { createGears } from './mechanisms/gears.js';
 import { createCamFollower } from './mechanisms/camFollower.js';
+import { createPulley } from './mechanisms/pulley.js';
 import './style.css';
 
 const app = document.getElementById('app');
@@ -42,6 +43,7 @@ const scenarios = [
   { id: 'crankSlider', label: 'Crank-slider', create: () => createCrankSlider(world, scene, syncPairs, { z: -6 }) },
   { id: 'gears', label: 'Gears', create: () => createGears(world, scene, syncPairs, { z: 12 }) },
   { id: 'camFollower', label: 'Cam & follower', create: () => createCamFollower(world, scene, syncPairs, { z: -12 }) },
+  { id: 'pulley', label: 'Pulley (Atwood)', create: () => createPulley(world, scene, syncPairs, { z: 18 }) },
 ];
 
 const list = document.getElementById('scenarios');
