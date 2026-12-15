@@ -1,57 +1,53 @@
 import * as THREE from 'three';
-import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import * as CANNON from 'cannon-es';
+import { createScene } from './sim/scene.js';
+import { createWorld, addGround } from './sim/world.js';
+import { createLever } from './mechanisms/lever.js';
 import './style.css';
 
 const app = document.getElementById('app');
 
-const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.setPixelRatio(window.devicePixelRatio);
-app.appendChild(renderer.domElement);
+const { renderer, scene, camera, controls } = createScene(app);
+const world = createWorld();
+addGround(world);
 
-const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x101418);
+const syncPairs = [];
 
-const camera = new THREE.PerspectiveCamera(
-  50,
-  window.innerWidth / window.innerHeight,
-  0.1,
-  100
-);
-camera.position.set(8, 6, 10);
+function spawnFallingBox(x, y, z, color = 0x66cc88) {
+  const body = new CANNON.Body({
+    mass: 1,
+    shape: new CANNON.Box(new CANNON.Vec3(0.5, 0.5, 0.5)),
+    position: new CANNON.Vec3(x, y, z),
+  });
+  world.addBody(body);
+  const mesh = new THREE.Mesh(
+    new THREE.BoxGeometry(1, 1, 1),
+    new THREE.MeshStandardMaterial({ color })
+  );
+  scene.add(mesh);
+  syncPairs.push({ mesh, body });
+}
 
-const controls = new OrbitControls(camera, renderer.domElement);
-controls.target.set(0, 1, 0);
-controls.update();
+spawnFallingBox(4, 6, -2);
+spawnFallingBox(5.5, 8, -1);
+spawnFallingBox(3, 10, -3, 0xcc88ff);
 
-scene.add(new THREE.AmbientLight(0xffffff, 0.5));
-const sun = new THREE.DirectionalLight(0xffffff, 1.2);
-sun.position.set(5, 10, 7);
-scene.add(sun);
+createLever(world, scene, syncPairs);
 
-const ground = new THREE.Mesh(
-  new THREE.PlaneGeometry(30, 30),
-  new THREE.MeshStandardMaterial({ color: 0x2a3138 })
-);
-ground.rotation.x = -Math.PI / 2;
-scene.add(ground);
+let lastTime = performance.now();
 
-const box = new THREE.Mesh(
-  new THREE.BoxGeometry(1, 1, 1),
-  new THREE.MeshStandardMaterial({ color: 0x4da3ff })
-);
-box.position.y = 3;
-scene.add(box);
-
-window.addEventListener('resize', () => {
-  camera.aspect = window.innerWidth / window.innerHeight;
-  camera.updateProjectionMatrix();
-  renderer.setSize(window.innerWidth, window.innerHeight);
-});
-
-function animate() {
+function animate(now) {
   requestAnimationFrame(animate);
-  box.rotation.y += 0.01;
+  const dt = Math.min((now - lastTime) / 1000, 1 / 30);
+  lastTime = now;
+
+  world.step(1 / 60, dt, 3);
+
+  for (const { mesh, body } of syncPairs) {
+    mesh.position.copy(body.position);
+    mesh.quaternion.copy(body.quaternion);
+  }
+
   controls.update();
   renderer.render(scene, camera);
 }
