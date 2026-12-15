@@ -80,10 +80,17 @@ export function createCAD({ camera, world, scene, syncPairs, controls, host }) {
   confirmBtn.textContent = 'Create';
   const holeBtn = document.createElement('button');
   holeBtn.textContent = 'Add hole';
+  const pointsToggle = document.createElement('label');
+  pointsToggle.id = 'depth-label';
+  const pointsCheckbox = document.createElement('input');
+  pointsCheckbox.type = 'checkbox';
+  pointsToggle.appendChild(pointsCheckbox);
+  pointsToggle.appendChild(document.createTextNode('Click points (dimensioned)'));
   const cancelBtn = document.createElement('button');
   cancelBtn.textContent = 'Cancel';
   bar.appendChild(depthLabel);
   bar.appendChild(bevelLabel);
+  bar.appendChild(pointsToggle);
   bar.appendChild(confirmBtn);
   bar.appendChild(holeBtn);
   bar.appendChild(cancelBtn);
@@ -113,6 +120,8 @@ export function createCAD({ camera, world, scene, syncPairs, controls, host }) {
   let drawing = false;
   let screenPts = [];
   let loops = [];
+  let pointsMode = false;
+  let cursor = null;
 
   function resize() {
     overlay.width = window.innerWidth;
@@ -169,12 +178,34 @@ export function createCAD({ camera, world, scene, syncPairs, controls, host }) {
     for (let li = 0; li < all.length; li++) {
       const pts = all[li];
       if (pts.length < 2) continue;
-      ctx.strokeStyle = li === all.length - 1 ? '#4da3ff' : '#ff8a4d';
+      const isCurrent = li === all.length - 1;
+      ctx.strokeStyle = isCurrent ? '#4da3ff' : '#ff8a4d';
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.moveTo(pts[0].x, pts[0].y);
       for (const p of pts) ctx.lineTo(p.x, p.y);
+      if (isCurrent && pts.length >= 3) ctx.closePath();
       ctx.stroke();
+      if (isCurrent && pointsMode) {
+        ctx.fillStyle = '#4da3ff';
+        for (const p of pts) {
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, 3, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.fillStyle = '#d7dde4';
+        ctx.font = '11px system-ui';
+        for (let i = 0; i < pts.length; i++) {
+          const a = pts[i];
+          const b = pts[(i + 1) % pts.length];
+          if (i === pts.length - 1 && pts.length < 3) break;
+          const la = toLocal({ clientX: a.x, clientY: a.y });
+          const lb = toLocal({ clientX: b.x, clientY: b.y });
+          if (!la || !lb) continue;
+          const len = Math.hypot(la.u - lb.u, la.v - lb.v);
+          ctx.fillText(len.toFixed(2), (a.x + b.x) / 2 + 6, (a.y + b.y) / 2 - 6);
+        }
+      }
     }
   }
 
@@ -383,9 +414,14 @@ export function createCAD({ camera, world, scene, syncPairs, controls, host }) {
     if (!mode) return;
     if (mode === 'extrude' || mode === 'revolve' || mode === 'cut') {
       e.stopPropagation();
-      drawing = true;
-      screenPts = [{ x: e.clientX, y: e.clientY }];
-      drawSketch();
+      if (pointsMode) {
+        screenPts.push({ x: e.clientX, y: e.clientY });
+        drawSketch();
+      } else {
+        drawing = true;
+        screenPts = [{ x: e.clientX, y: e.clientY }];
+        drawSketch();
+      }
     } else if (mode === 'delete') {
       e.stopPropagation();
       deleteAt(e);
@@ -398,7 +434,7 @@ export function createCAD({ camera, world, scene, syncPairs, controls, host }) {
   }
 
   function onMove(e) {
-    if (drawing && screenPts) {
+    if (drawing && screenPts && !pointsMode) {
       screenPts.push({ x: e.clientX, y: e.clientY });
       drawSketch();
     }
@@ -422,6 +458,11 @@ export function createCAD({ camera, world, scene, syncPairs, controls, host }) {
   });
   bevelInput.addEventListener('input', () => {
     bevelLabel.firstChild.textContent = `Fillet/chamfer: ${bevelInput.value}`;
+  });
+  pointsCheckbox.addEventListener('change', () => {
+    pointsMode = pointsCheckbox.checked;
+    screenPts = [];
+    drawSketch();
   });
   window.addEventListener('pointerdown', onDown, true);
   window.addEventListener('pointermove', onMove);
