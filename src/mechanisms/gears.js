@@ -29,8 +29,8 @@ export function createGears(world, scene, syncPairs, options = {}) {
   const rA = options.radiusA ?? 1.0;
   const rB = options.radiusB ?? 1.5;
   const speed = options.speed ?? 1.5;
-  const teethA = options.teethA ?? 12;
-  const teethB = options.teethB ?? 18;
+  const teethA = options.teethA ?? Math.round(rA * 12);
+  const teethB = options.teethB ?? Math.round(rB * 12);
 
   const group = new THREE.Group();
   scene.add(group);

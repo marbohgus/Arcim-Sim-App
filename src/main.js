@@ -52,7 +52,17 @@ const scenarioDefs = [
     ],
     create: (p) => createCrankSlider(world, scene, syncPairs, { z: -6, speed: p.speed, crank: p.crank, rod: p.rod }),
   },
-  { id: 'gears', label: 'Gears', params: {}, sliders: [], create: (p) => createGears(world, scene, syncPairs, { z: 12 }) },
+  {
+    id: 'gears',
+    label: 'Gears',
+    params: { speed: 1.5, radiusA: 1.0, radiusB: 1.5 },
+    sliders: [
+      { key: 'speed', label: 'Speed', min: 0.5, max: 3, step: 0.1 },
+      { key: 'radiusA', label: 'Gear A radius', min: 0.6, max: 1.5, step: 0.1 },
+      { key: 'radiusB', label: 'Gear B radius', min: 0.6, max: 2.0, step: 0.1 },
+    ],
+    create: (p) => createGears(world, scene, syncPairs, { z: 12, speed: p.speed, radiusA: p.radiusA, radiusB: p.radiusB }),
+  },
   { id: 'camFollower', label: 'Cam & follower', params: {}, sliders: [], create: (p) => createCamFollower(world, scene, syncPairs, { z: -12 }) },
   { id: 'pulley', label: 'Pulley (Atwood)', params: {}, sliders: [], create: (p) => createPulley(world, scene, syncPairs, { z: 18 }) },
 ];
