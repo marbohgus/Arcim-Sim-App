@@ -284,97 +284,69 @@ resetBtn.addEventListener('click', () => {
   for (const entry of enabledEntries()) rebuildEntry(entry);
 });
 
-<<<<<<< HEAD
+const saveBtn = document.getElementById('save-btn');
+const loadBtn = document.getElementById('load-btn');
+const loadInput = document.getElementById('load-input');
+
+saveBtn.addEventListener('click', () => {
+  const sceneJson = {
+    app: 'arcim-sim',
+    version: 1,
+    enabled: Object.fromEntries(
+      enabledEntries().map((e) => [e.def.id, { ...e.def.params }])
+    ),
+  };
+  const blob = new Blob([JSON.stringify(sceneJson, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'arcim-scene.json';
+  a.click();
+  URL.revokeObjectURL(url);
+});
+
+loadBtn.addEventListener('click', () => loadInput.click());
+
+loadInput.addEventListener('change', () => {
+  const file = loadInput.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const data = JSON.parse(reader.result);
+      if (!data.enabled) throw new Error('invalid scene file');
+      for (const entry of entries) {
+        const saved = data.enabled[entry.def.id];
+        const want = Boolean(saved);
+        if (want) Object.assign(entry.def.params, saved);
+        if (want !== entry.enabled) {
+          entry.li.querySelector('input').checked = want;
+          entry.li.classList.toggle('active', want);
+          entry.enabled = want;
+          if (want) {
+            const fresh = buildScenario(entry.def, entry.def.params);
+            entry.instance = fresh.instance;
+            entry.bodies = fresh.bodies;
+            entry.constraints = fresh.constraints;
+            entry.pairs = fresh.pairs;
+          } else if (entry.instance) {
+            teardownScenario(entry);
+            entry.instance = null;
+          }
+        } else if (want) {
+          rebuildEntry(entry);
+        }
+      }
+      renderParams();
+    } catch (err) {
+      alert('Could not load scene: ' + err.message);
+    }
+    loadInput.value = '';
+  };
+  reader.readAsText(file);
+});
+
 function inEnabledGroup(mesh) {
-=======
-const saveBtn = document.getElementById('save-btn');
-const loadBtn = document.getElementById('load-btn');
-const loadInput = document.getElementById('load-input');
-
-saveBtn.addEventListener('click', () => {
-  const sceneJson = {
-    app: 'arcim-sim',
-    version: 1,
-    active: activeEntry.def.id,
-    params: Object.fromEntries(scenarioDefs.map((d) => [d.id, { ...d.params }])),
-  };
-  const blob = new Blob([JSON.stringify(sceneJson, null, 2)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = 'arcim-scene.json';
-  a.click();
-  URL.revokeObjectURL(url);
-});
-
-loadBtn.addEventListener('click', () => loadInput.click());
-
-loadInput.addEventListener('change', () => {
-  const file = loadInput.files[0];
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = () => {
-    try {
-      const data = JSON.parse(reader.result);
-      if (!data.active || !data.params) throw new Error('invalid scene file');
-      for (const def of scenarioDefs) {
-        if (data.params[def.id]) Object.assign(def.params, data.params[def.id]);
-      }
-      activate(data.active);
-      rebuildActive();
-    } catch (err) {
-      alert('Could not load scene: ' + err.message);
-    }
-    loadInput.value = '';
-  };
-  reader.readAsText(file);
-});
-
-const saveBtn = document.getElementById('save-btn');
-const loadBtn = document.getElementById('load-btn');
-const loadInput = document.getElementById('load-input');
-
-saveBtn.addEventListener('click', () => {
-  const sceneJson = {
-    app: 'arcim-sim',
-    version: 1,
-    active: activeEntry.def.id,
-    params: Object.fromEntries(scenarioDefs.map((d) => [d.id, { ...d.params }])),
-  };
-  const blob = new Blob([JSON.stringify(sceneJson, null, 2)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = 'arcim-scene.json';
-  a.click();
-  URL.revokeObjectURL(url);
-});
-
-loadBtn.addEventListener('click', () => loadInput.click());
-
-loadInput.addEventListener('change', () => {
-  const file = loadInput.files[0];
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = () => {
-    try {
-      const data = JSON.parse(reader.result);
-      if (!data.active || !data.params) throw new Error('invalid scene file');
-      for (const def of scenarioDefs) {
-        if (data.params[def.id]) Object.assign(def.params, data.params[def.id]);
-      }
-      activate(data.active);
-      rebuildActive();
-    } catch (err) {
-      alert('Could not load scene: ' + err.message);
-    }
-    loadInput.value = '';
-  };
-  reader.readAsText(file);
-});
-
-function inActiveGroup(mesh) {
->>>>>>> 0b9232a (Add save/load scene (JSON export/import of active scenario and params))
   let obj = mesh;
   while (obj) {
     for (const entry of enabledEntries()) {
