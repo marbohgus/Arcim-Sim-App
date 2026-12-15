@@ -399,6 +399,8 @@ function animate(now) {
   }
 
   for (const { mesh, body } of syncPairs) {
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
     mesh.position.copy(body.position);
     mesh.quaternion.copy(body.quaternion);
   }
