@@ -14,6 +14,7 @@ import { createSpringMass } from './mechanisms/springMass.js';
 import { createRatchet } from './mechanisms/ratchet.js';
 import { createBeltDrive } from './mechanisms/beltDrive.js';
 import { createScotchYoke } from './mechanisms/scotchYoke.js';
+import { createPeaucellier } from './mechanisms/peaucellier.js';
 import './style.css';
 
 const app = document.getElementById('app');
@@ -114,6 +115,13 @@ const scenarioDefs = [
       { key: 'crank', label: 'Crank radius', min: 0.5, max: 1.5, step: 0.1 },
     ],
     create: (p) => createScotchYoke(world, scene, syncPairs, { z: 36, speed: p.speed, crank: p.crank }),
+  },
+  {
+    id: 'peaucellier',
+    label: 'Watt straight-line',
+    params: { speed: 1.0 },
+    sliders: [{ key: 'speed', label: 'Speed', min: 0.5, max: 2, step: 0.1 }],
+    create: (p) => createPeaucellier(world, scene, syncPairs, { z: 42, speed: p.speed }),
   },
 ];
 
