@@ -94,46 +94,7 @@ function teardownScenario(entry) {
   scene.remove(entry.instance.group);
 }
 
-const entries = scenarioDefs.map((def) => {
-  const entry = buildScenario(def, def.params);
-  const li = document.createElement('li');
-  li.textContent = def.label;
-  li.addEventListener('click', () => activate(def.id));
-  list.appendChild(li);
-  entry.li = li;
-  return entry;
-});
-
-let activeEntry = null;
-let paused = false;
-
-function renderParams(entry) {
-  paramsPanel.innerHTML = '';
-  for (const s of entry.def.sliders) {
-    const label = document.createElement('label');
-    label.className = 'param';
-    const name = document.createElement('span');
-    const value = entry.def.params[s.key];
-    name.textContent = `${s.label}: ${value}`;
-    const input = document.createElement('input');
-    input.type = 'range';
-    input.min = s.min;
-    input.max = s.max;
-    input.step = s.step;
-    input.value = value;
-    input.addEventListener('input', () => {
-      entry.def.params[s.key] = Number(input.value);
-      name.textContent = `${s.label}: ${input.value}`;
-      rebuildActive();
-    });
-    label.appendChild(name);
-    label.appendChild(input);
-    paramsPanel.appendChild(label);
-  }
-}
-
-function rebuildActive() {
-  const entry = activeEntry;
+function rebuildEntry(entry) {
   teardownScenario(entry);
   const fresh = buildScenario(entry.def, entry.def.params);
   entry.instance = fresh.instance;
@@ -143,16 +104,71 @@ function rebuildActive() {
   entry.instance.group.visible = true;
 }
 
-function activate(id) {
-  for (const entry of entries) {
-    const active = entry.def.id === id;
-    entry.instance.group.visible = active;
-    entry.li.classList.toggle('active', active);
-    if (active) activeEntry = entry;
-  }
-  renderParams(activeEntry);
+const entries = scenarioDefs.map((def) => {
+  const entry = { def, enabled: false, instance: null, bodies: [], constraints: [], pairs: [] };
+  const li = document.createElement('li');
+  const checkbox = document.createElement('input');
+  checkbox.type = 'checkbox';
+  checkbox.addEventListener('change', () => {
+    entry.enabled = checkbox.checked;
+    li.classList.toggle('active', entry.enabled);
+    if (entry.enabled) {
+      const fresh = buildScenario(def, def.params);
+      entry.instance = fresh.instance;
+      entry.bodies = fresh.bodies;
+      entry.constraints = fresh.constraints;
+      entry.pairs = fresh.pairs;
+    } else if (entry.instance) {
+      teardownScenario(entry);
+      entry.instance = null;
+    }
+    renderParams();
+  });
+  const name = document.createElement('span');
+  name.textContent = def.label;
+  li.appendChild(checkbox);
+  li.appendChild(name);
+  list.appendChild(li);
+  entry.li = li;
+  return entry;
+});
+
+let paused = false;
+
+function enabledEntries() {
+  return entries.filter((e) => e.enabled);
 }
-activate('lever');
+
+function renderParams() {
+  paramsPanel.innerHTML = '';
+  for (const entry of enabledEntries()) {
+    if (!entry.def.sliders.length) continue;
+    const header = document.createElement('h2');
+    header.textContent = entry.def.label;
+    paramsPanel.appendChild(header);
+    for (const s of entry.def.sliders) {
+      const label = document.createElement('label');
+      label.className = 'param';
+      const name = document.createElement('span');
+      const value = entry.def.params[s.key];
+      name.textContent = `${s.label}: ${value}`;
+      const input = document.createElement('input');
+      input.type = 'range';
+      input.min = s.min;
+      input.max = s.max;
+      input.step = s.step;
+      input.value = value;
+      input.addEventListener('input', () => {
+        entry.def.params[s.key] = Number(input.value);
+        name.textContent = `${s.label}: ${input.value}`;
+        rebuildEntry(entry);
+      });
+      label.appendChild(name);
+      label.appendChild(input);
+      paramsPanel.appendChild(label);
+    }
+  }
+}
 
 const pauseBtn = document.getElementById('pause-btn');
 const resetBtn = document.getElementById('reset-btn');
@@ -162,12 +178,16 @@ pauseBtn.addEventListener('click', () => {
   pauseBtn.textContent = paused ? 'Resume' : 'Pause';
 });
 
-resetBtn.addEventListener('click', () => rebuildActive());
+resetBtn.addEventListener('click', () => {
+  for (const entry of enabledEntries()) rebuildEntry(entry);
+});
 
-function inActiveGroup(mesh) {
+function inEnabledGroup(mesh) {
   let obj = mesh;
   while (obj) {
-    if (activeEntry && obj === activeEntry.instance.group) return true;
+    for (const entry of enabledEntries()) {
+      if (entry.instance && obj === entry.instance.group) return true;
+    }
     obj = obj.parent;
   }
   return false;
@@ -178,7 +198,7 @@ createDrag({
   domElement: renderer.domElement,
   world,
   controls,
-  getTargets: () => syncPairs.filter((p) => inActiveGroup(p.mesh) || p.mesh.parent === scene),
+  getTargets: () => syncPairs.filter((p) => inEnabledGroup(p.mesh) || p.mesh.parent === scene),
 });
 
 let lastTime = performance.now();
@@ -190,9 +210,7 @@ function animate(now) {
 
   if (!paused) {
     world.step(1 / 60, dt, 3);
-    for (const entry of entries) {
-      if (entry.instance.group.visible) entry.instance.update(dt);
-    }
+    for (const entry of enabledEntries()) entry.instance.update(dt);
   }
 
   for (const { mesh, body } of syncPairs) {
