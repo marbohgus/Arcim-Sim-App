@@ -39,21 +39,32 @@ spawnFallingBox(5.5, 8, -1);
 spawnFallingBox(3, 10, -3, 0xcc88ff);
 
 const scenarioDefs = [
-  { id: 'lever', label: 'Lever', create: () => createLever(world, scene, syncPairs) },
-  { id: 'fourBar', label: 'Four-bar linkage', create: () => createFourBar(world, scene, syncPairs, { z: 6 }) },
-  { id: 'crankSlider', label: 'Crank-slider', create: () => createCrankSlider(world, scene, syncPairs, { z: -6 }) },
-  { id: 'gears', label: 'Gears', create: () => createGears(world, scene, syncPairs, { z: 12 }) },
-  { id: 'camFollower', label: 'Cam & follower', create: () => createCamFollower(world, scene, syncPairs, { z: -12 }) },
-  { id: 'pulley', label: 'Pulley (Atwood)', create: () => createPulley(world, scene, syncPairs, { z: 18 }) },
+  { id: 'lever', label: 'Lever', params: {}, sliders: [], create: (p) => createLever(world, scene, syncPairs) },
+  { id: 'fourBar', label: 'Four-bar linkage', params: {}, sliders: [], create: (p) => createFourBar(world, scene, syncPairs, { z: 6 }) },
+  {
+    id: 'crankSlider',
+    label: 'Crank-slider',
+    params: { speed: 1.5, crank: 1.0, rod: 3.0 },
+    sliders: [
+      { key: 'speed', label: 'Crank speed', min: 0.5, max: 3, step: 0.1 },
+      { key: 'crank', label: 'Crank length', min: 0.5, max: 1.5, step: 0.1 },
+      { key: 'rod', label: 'Rod length', min: 2, max: 4, step: 0.1 },
+    ],
+    create: (p) => createCrankSlider(world, scene, syncPairs, { z: -6, speed: p.speed, crank: p.crank, rod: p.rod }),
+  },
+  { id: 'gears', label: 'Gears', params: {}, sliders: [], create: (p) => createGears(world, scene, syncPairs, { z: 12 }) },
+  { id: 'camFollower', label: 'Cam & follower', params: {}, sliders: [], create: (p) => createCamFollower(world, scene, syncPairs, { z: -12 }) },
+  { id: 'pulley', label: 'Pulley (Atwood)', params: {}, sliders: [], create: (p) => createPulley(world, scene, syncPairs, { z: 18 }) },
 ];
 
 const list = document.getElementById('scenarios');
+const paramsPanel = document.getElementById('params');
 
-function buildScenario(def) {
+function buildScenario(def, params) {
   const bodiesBefore = world.bodies.length;
   const constraintsBefore = world.constraints.length;
   const pairsBefore = syncPairs.length;
-  const instance = def.create();
+  const instance = def.create(params);
   return {
     def,
     instance,
@@ -74,7 +85,7 @@ function teardownScenario(entry) {
 }
 
 const entries = scenarioDefs.map((def) => {
-  const entry = buildScenario(def);
+  const entry = buildScenario(def, def.params);
   const li = document.createElement('li');
   li.textContent = def.label;
   li.addEventListener('click', () => activate(def.id));
@@ -86,6 +97,42 @@ const entries = scenarioDefs.map((def) => {
 let activeEntry = null;
 let paused = false;
 
+function renderParams(entry) {
+  paramsPanel.innerHTML = '';
+  for (const s of entry.def.sliders) {
+    const label = document.createElement('label');
+    label.className = 'param';
+    const name = document.createElement('span');
+    const value = entry.def.params[s.key];
+    name.textContent = `${s.label}: ${value}`;
+    const input = document.createElement('input');
+    input.type = 'range';
+    input.min = s.min;
+    input.max = s.max;
+    input.step = s.step;
+    input.value = value;
+    input.addEventListener('input', () => {
+      entry.def.params[s.key] = Number(input.value);
+      name.textContent = `${s.label}: ${input.value}`;
+      rebuildActive();
+    });
+    label.appendChild(name);
+    label.appendChild(input);
+    paramsPanel.appendChild(label);
+  }
+}
+
+function rebuildActive() {
+  const entry = activeEntry;
+  teardownScenario(entry);
+  const fresh = buildScenario(entry.def, entry.def.params);
+  entry.instance = fresh.instance;
+  entry.bodies = fresh.bodies;
+  entry.constraints = fresh.constraints;
+  entry.pairs = fresh.pairs;
+  entry.instance.group.visible = true;
+}
+
 function activate(id) {
   for (const entry of entries) {
     const active = entry.def.id === id;
@@ -93,6 +140,7 @@ function activate(id) {
     entry.li.classList.toggle('active', active);
     if (active) activeEntry = entry;
   }
+  renderParams(activeEntry);
 }
 activate('lever');
 
@@ -104,17 +152,7 @@ pauseBtn.addEventListener('click', () => {
   pauseBtn.textContent = paused ? 'Resume' : 'Pause';
 });
 
-resetBtn.addEventListener('click', () => {
-  const entry = activeEntry;
-  const def = entry.def;
-  teardownScenario(entry);
-  const fresh = buildScenario(def);
-  entry.instance = fresh.instance;
-  entry.bodies = fresh.bodies;
-  entry.constraints = fresh.constraints;
-  entry.pairs = fresh.pairs;
-  entry.instance.group.visible = true;
-});
+resetBtn.addEventListener('click', () => rebuildActive());
 
 function inActiveGroup(mesh) {
   let obj = mesh;

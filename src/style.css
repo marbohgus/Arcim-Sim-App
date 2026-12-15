@@ -53,6 +53,23 @@ body {
   color: #4da3ff;
 }
 
+#params {
+  margin-top: 16px;
+}
+
+#params .param {
+  display: block;
+  margin-bottom: 12px;
+  font-size: 12px;
+  color: #8a939e;
+}
+
+#params .param input {
+  width: 100%;
+  margin-top: 4px;
+  accent-color: #4da3ff;
+}
+
 #controls {
   margin-top: 16px;
   display: flex;
