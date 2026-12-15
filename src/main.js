@@ -17,6 +17,7 @@ import { createScotchYoke } from './mechanisms/scotchYoke.js';
 import { createPeaucellier } from './mechanisms/peaucellier.js';
 import { createGeneva } from './mechanisms/geneva.js';
 import { createFlywheel } from './mechanisms/flywheel.js';
+import { createPlanetary } from './mechanisms/planetary.js';
 import './style.css';
 
 const app = document.getElementById('app');
@@ -138,6 +139,13 @@ const scenarioDefs = [
     params: { maxSpeed: 6 },
     sliders: [{ key: 'maxSpeed', label: 'Max speed', min: 3, max: 10, step: 0.5 }],
     create: (p) => createFlywheel(world, scene, syncPairs, { z: -30, maxSpeed: p.maxSpeed }),
+  },
+  {
+    id: 'planetary',
+    label: 'Planetary gears',
+    params: { speed: 1.2 },
+    sliders: [{ key: 'speed', label: 'Sun speed', min: 0.5, max: 2.5, step: 0.1 }],
+    create: (p) => createPlanetary(world, scene, syncPairs, { z: 54, speed: p.speed }),
   },
 ];
 
